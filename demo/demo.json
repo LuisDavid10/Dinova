@@ -1,0 +1,11 @@
+{
+ "movimientos": [
+  {"id":"m1","fecha":"2026-12-03","monto":2000,"tipo":"ingreso","origen":"nomina","categoria":"Trabajo","nota":"Sueldo semanal (inventado)","gravado":2300,"isr":180},
+  {"id":"m2","fecha":"2026-12-05","monto":900,"tipo":"ingreso","origen":"chambita","categoria":"Trabajo","nota":"Chambita (inventada)"},
+  {"id":"m3","fecha":"2026-12-06","monto":350,"tipo":"gasto","categoria":"Gasolina","nota":"Gasolinera demo"}
+ ],
+ "cuentas": [{"id":"c1","nombre":"Cuenta demo","saldo":8000,"tasa":12,"tope":10000,"tasaExcedente":5,"tasaDespues":0,"finPromo":"","condiciones":"Ejemplo"}],
+ "deudas": [{"id":"d1","persona":"Persona demo","sentido":"me_deben","concepto":"Compra en línea","monto":500,"abonado":100,"fecha":"2026-12-10"}],
+ "metas": [{"id":"g1","nombre":"Fondo de emergencia","objetivo":15000,"ahorrado":6000,"mensual":1500,"fechaLimite":""}],
+ "recurrentes": [{"id":"p1","nombre":"Mensualidad demo","monto":1000,"categoria":"Carro","semana":1,"metaId":"","pagadoMes":""}]
+}

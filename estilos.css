@@ -1,0 +1,34 @@
+:root{color-scheme:dark;--fondo:#07080c;--tarjeta:#121725;--texto:#eef2fb;--suave:#94a0b8;--linea:#232b40;--marca:#7fd0ff;--azul:#2f49c8;--indigo:#1b2475;--mal:#ff8d8d;--bien:#6ee7b7}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 60% at 50% 0,#14204a 0,var(--fondo) 60%) fixed;color:var(--texto);font:16px/1.5 Montserrat,system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;max-width:720px;margin:auto;padding:14px 16px}
+.marca-app{display:flex;align-items:center;gap:10px}.marca-app img{width:56px}
+h1{margin:0;font-size:1.5rem;font-weight:800;letter-spacing:.06em;line-height:1.1;background:linear-gradient(180deg,#fff,#aab4c4 60%,#e8edf5);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:1rem;margin:22px 0 10px;color:var(--marca)}
+main{max-width:720px;margin:auto;padding:0 16px}
+main>*{animation:entra .25s ease-out}@keyframes entra{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){main>*{animation:none}}
+footer{text-align:center;color:var(--suave);font-size:.75rem;padding:28px 16px 170px}footer b{color:var(--marca)}
+.portada{text-align:center;padding-top:12px}.portada img{width:100%;max-width:460px;border-radius:24px}.portada button{width:100%;max-width:320px;margin:16px 0}
+.saldo{background:linear-gradient(135deg,var(--azul),var(--indigo));border-radius:22px;padding:20px;box-shadow:0 10px 34px #2f49c866;margin-bottom:10px}
+.saldo strong{display:block;font-size:2.2rem;line-height:1.2;margin-bottom:12px}.saldo small{color:#cfe0ff}
+.saldo .fila b{display:block;font-size:1.05rem}
+.tarjeta{background:var(--tarjeta);border:1px solid var(--linea);border-radius:18px;padding:14px;margin-bottom:10px}
+.fila{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.dona{width:150px;height:150px;border-radius:50%;margin:4px auto 14px;-webkit-mask:radial-gradient(circle,#0000 56%,#000 57%);mask:radial-gradient(circle,#0000 56%,#000 57%)}
+.punto{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+small,.suave{color:var(--suave)}.mal{color:var(--mal)}.bien{color:var(--bien)}
+progress{width:100%;height:10px;accent-color:var(--marca)}
+button,input,select,textarea{font:inherit;color:inherit;background:#0d111c;border:1px solid var(--linea);border-radius:12px;padding:10px 12px;min-height:46px}
+button{cursor:pointer;font-weight:600}button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
+.principal{background:linear-gradient(135deg,#8fd8ff,#4d8dff);color:#06102b;border:0}
+label{display:block;margin-bottom:10px;font-size:.9rem}label input,label select,label textarea{display:block;width:100%}
+label.marca input{display:inline;width:auto;min-height:0}
+input[name=monto]{font-size:1.8rem;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:#0b0e17f2;border-top:1px solid var(--linea);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:120px;background:none;border:0;border-radius:0;font-size:.7rem;color:var(--suave);padding:8px 0}
+nav button span{display:block;font-size:1.25rem}nav button.activa{color:var(--marca)}
+#mas{position:fixed;right:16px;bottom:86px;width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#8fd8ff,#2f49c8);color:#fff;font-size:2.2rem;border:0;box-shadow:0 0 24px #7fd0ff88}
+dialog{width:min(440px,94vw);border:1px solid var(--linea);border-radius:22px;background:var(--tarjeta);color:var(--texto);padding:18px}
+dialog::backdrop{background:#000b;backdrop-filter:blur(4px)}
