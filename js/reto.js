@@ -24,6 +24,7 @@ export function vistaRetos(retos, correo, abierto, lado) {
     ${r.miembros.length > 1 ? `<div class="fila">${lados(r).map(l => `<button data-reto="lado" data-lado="${l}" class="${l === ver ? 'principal' : ''}">${etiqueta(r, l, correo)}</button>`).join('')}</div>` : ''}
     <p class="suave">${mio ? 'Toca el número que juntaste hoy. Tócalo otra vez para quitarlo.' : 'Solo puedes ver su lado.'} Llevas ${hechos.size} de ${r.dias} días.</p>
     <div class="casillas ${ver}">${numeros(r).map(n => `<button data-reto="marcar" data-num="${n}" aria-pressed="${hechos.has(n)}" ${mio ? '' : 'disabled'}>${n}</button>`).join('')}</div>
+    ${Object.entries(r['f' + ver[1]] ?? {}).sort((a, b) => b[1].fecha.localeCompare(a[1].fecha)).slice(0, 5).map(([n, x]) => `<div class="tarjeta fila"><span>✅ $${esc(n)}</span><small>${esc(x.fecha)} · ${esc(x.donde)}</small></div>`).join('')}
     ${r.miembros[0] === correo ? '<button data-reto="borrar" class="mal">Borrar reto</button>' : ''}`;
   }
   return `<h2>Retos de ahorro</h2>${retos.map(x => `<div class="tarjeta"><div class="fila"><b>${esc(x.nombre)}</b><button class="principal" data-reto="abrir" data-id="${esc(x.id)}">Abrir</button></div>${resumen(x, correo)}</div>`).join('')}

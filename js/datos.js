@@ -13,7 +13,7 @@ export async function almacenDemo(alCambiar) {
   return {
     correo: 'yo@demo.mx',
     async crearReto(r) { d.retos.push({ ...r, id: nuevoId(), miembros: ['yo@demo.mx', ...r.miembros], m0: [], m1: [] }); emitir(); },
-    async marcar(id, lado, n, poner) { const r = d.retos.find(x => x.id === id); r[lado] = r[lado].filter(x => x !== n); if (poner) r[lado].push(n); emitir(); },
+    async marcar(id, lado, n, poner, detalle) { const r = d.retos.find(x => x.id === id), f = 'f' + lado[1]; r[lado] = r[lado].filter(x => x !== n); r[f] ??= {}; delete r[f][n]; if (poner) { r[lado].push(n); r[f][n] = detalle; } emitir(); },
     async borrarReto(id) { d.retos = d.retos.filter(x => x.id !== id); emitir(); },
     async guardar(col, item) { const x = { ...item, id: item.id || nuevoId() }; d[col] = [...d[col].filter(y => y.id !== x.id), x]; emitir(); },
     async borrar(col, id) { d[col] = d[col].filter(y => y.id !== id); emitir(); },
@@ -53,7 +53,7 @@ export async function iniciarFirebase() {
         async borrar(col, id) { fs.deleteDoc(fs.doc(db, 'usuarios', uid, col, id)).catch(alError); },
         correo,
         async crearReto(r) { fs.setDoc(fs.doc(db, 'retos', nuevoId()), { ...r, miembros: [correo, ...r.miembros], m0: [], m1: [] }).catch(alError); },
-        async marcar(id, lado, n, poner) { fs.updateDoc(fs.doc(db, 'retos', id), { [lado]: (poner ? fs.arrayUnion : fs.arrayRemove)(n) }).catch(alError); },
+        async marcar(id, lado, n, poner, detalle) { fs.updateDoc(fs.doc(db, 'retos', id), { [lado]: (poner ? fs.arrayUnion : fs.arrayRemove)(n), [`f${lado[1]}.${n}`]: poner ? detalle : fs.deleteField() }).catch(alError); },
         async borrarReto(id) { fs.deleteDoc(fs.doc(db, 'retos', id)).catch(alError); },
         cerrar: () => quitar.forEach(q => q()),
       };

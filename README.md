@@ -43,6 +43,7 @@ Datos en `usuarios/{uid}/{movimientos,cuentas,deudas,metas,recurrentes,ajustes}`
 - El respaldo exportado trae tus datos en claro: guárdalo bien y no lo subas a GitHub.
 
 ## Límites
+- Las confirmaciones solo anotan fecha y lugar: no mueven dinero ni cambian el saldo de tus cuentas.
 - Los recordatorios se ven al abrir la app; no hay notificaciones.
 - Registrar un abono o una cuenta no mueve dinero ni cambia otros saldos.
 - La primera lectura de foto descarga unos 6 MB; sin conexión funciona solo después de usarla una vez.

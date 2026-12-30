@@ -23,7 +23,7 @@ service cloud.firestore {
         && request.resource.data.miembros[0] == yo()
         && request.resource.data.m0 == [] && request.resource.data.m1 == [];
       allow update: if ok() && yo() in resource.data.miembros
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([resource.data.miembros[0] == yo() ? 'm0' : 'm1'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(resource.data.miembros[0] == yo() ? ['m0', 'f0'] : ['m1', 'f1'])
         && request.resource.data.m0.size() <= 400 && request.resource.data.m1.size() <= 400;
       allow delete: if ok() && resource.data.miembros[0] == yo();
     }
