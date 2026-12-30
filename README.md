@@ -6,7 +6,7 @@ PWA de finanzas personales. Plan Spark de Firebase, sin Storage ni Functions.
 ## Instalar (una sola vez)
 1. Instala Node 22 o más nuevo (nodejs.org).
 2. En console.firebase.google.com crea un proyecto.
-3. Authentication > Método de acceso > Google > Habilitar.
+3. Authentication > Método de acceso: habilita **Google** y **Correo electrónico/contraseña**.
 4. Firestore Database > Crear base de datos (modo producción, región de México o EE. UU.).
 5. Configuración del proyecto > Tus apps > Web (</>): registra la app y vincúlala a Hosting. No copies claves: la app las lee sola.
 6. En `firestore.rules` cambia los correos de ejemplo por los reales (tú y tu familia).

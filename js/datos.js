@@ -28,9 +28,14 @@ export async function iniciarFirebase() {
   }
   const db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache() });
   const a = auth.getAuth(app);
+  a.languageCode = 'es'; // correos de Firebase en español
   return {
     observar: cb => auth.onAuthStateChanged(a, cb),
     entrar: () => auth.signInWithPopup(a, new auth.GoogleAuthProvider()),
+    entrarCorreo: (correo, clave) => auth.signInWithEmailAndPassword(a, correo, clave),
+    crear: async (correo, clave) => { const { user } = await auth.createUserWithEmailAndPassword(a, correo, clave); await auth.sendEmailVerification(user); },
+    recuperar: correo => auth.sendPasswordResetEmail(a, correo),
+    verificar: u => auth.sendEmailVerification(u),
     salir: () => auth.signOut(a),
     almacen(uid, alCambiar, alError) {
       const d = vacio();

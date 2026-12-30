@@ -2,6 +2,7 @@
 import * as L from './logica.js';
 import { TABLAS, simular } from './sat.js';
 import { leerArchivo } from './lectores.js';
+import { pantallaAcceso, pantallaVerificar } from './acceso.js';
 import { COLECCIONES, almacenDemo, iniciarFirebase } from './datos.js';
 
 const $ = s => document.querySelector(s);
@@ -169,7 +170,8 @@ async function arrancar() {
     almacen?.cerrar(); datos = null;
     $('#salir').hidden = !u; $('#menu').hidden = $('#mas').hidden = true;
     nombre = u?.displayName?.split(' ')[0] ?? ''; satForm = null; vista = 'inicio';
-    if (!u) { $('#pantalla').innerHTML = '<div class="portada"><img src="iconos/logo.jpg" alt="DINOVA, tu dinero controlado"><button id="entrar" class="principal">Entrar con Google</button></div>'; $('#entrar').onclick = () => fb.entrar().catch(e => alert(e.message)); return; }
+    if (!u) return pantallaAcceso(fb);
+    if (!u.emailVerified) return pantallaVerificar(fb, u);
     almacen = fb.almacen(u.uid, alCambiar, err => {
       if (err.code !== 'permission-denied') return alert(err.message);
       datos = null; $('#menu').hidden = $('#mas').hidden = true;

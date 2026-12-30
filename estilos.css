@@ -9,7 +9,8 @@ main{max-width:720px;margin:auto;padding:0 16px}
 main>*{animation:entra .25s ease-out}@keyframes entra{from{opacity:0;transform:translateY(6px)}}
 @media (prefers-reduced-motion:reduce){main>*{animation:none}}
 footer{text-align:center;color:var(--suave);font-size:.75rem;padding:28px 16px 170px}footer b{color:var(--marca)}
-.portada{text-align:center;padding-top:12px}.portada img{width:100%;max-width:460px;border-radius:24px}.portada button{width:100%;max-width:320px;margin:16px 0}
+.portada{text-align:center;padding-top:12px}.portada img{width:100%;max-width:460px;border-radius:24px}.portada button{width:100%;max-width:320px;margin:6px 0}
+.portada form{max-width:320px;margin:auto;text-align:left}.portada button.enlace{background:none;border:0;color:var(--marca)}
 .saldo{background:linear-gradient(135deg,var(--azul),var(--indigo));border-radius:22px;padding:20px;box-shadow:0 10px 34px #2f49c866;margin-bottom:10px}
 .saldo strong{display:block;font-size:2.2rem;line-height:1.2;margin-bottom:12px}.saldo small{color:#cfe0ff}
 .saldo .fila b{display:block;font-size:1.05rem}
