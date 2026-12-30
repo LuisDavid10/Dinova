@@ -8,5 +8,24 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && coleccion in ['movimientos', 'cuentas', 'deudas', 'metas', 'recurrentes', 'ajustes'];
     }
+
+    // Retos compartidos: los ven los dos correos; cada quien tacha solo su lado.
+    match /retos/{id} {
+      function ok() { return request.auth != null && request.auth.token.email_verified == true; }
+      function yo() { return request.auth.token.email; }
+      allow read: if ok() && yo() in resource.data.miembros;
+      allow create: if ok()
+        && request.resource.data.keys().hasOnly(['nombre', 'paso', 'dias', 'miembros', 'm0', 'm1'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60
+        && request.resource.data.paso in [1, 2]
+        && request.resource.data.dias is int && request.resource.data.dias > 0 && request.resource.data.dias <= 400
+        && request.resource.data.miembros is list && request.resource.data.miembros.size() in [1, 2]
+        && request.resource.data.miembros[0] == yo()
+        && request.resource.data.m0 == [] && request.resource.data.m1 == [];
+      allow update: if ok() && yo() in resource.data.miembros
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([resource.data.miembros[0] == yo() ? 'm0' : 'm1'])
+        && request.resource.data.m0.size() <= 400 && request.resource.data.m1.size() <= 400;
+      allow delete: if ok() && resource.data.miembros[0] == yo();
+    }
   }
 }

@@ -1,6 +1,7 @@
 // Pantalla: pinta el estado y manda los cambios al almacén.
 import * as L from './logica.js';
 import { TABLAS, simular } from './sat.js';
+import { vistaRetos, calculo, miLado } from './reto.js';
 import { leerArchivo } from './lectores.js';
 import { pantallaAcceso, pantallaVerificar } from './acceso.js';
 import { COLECCIONES, almacenDemo, iniciarFirebase } from './datos.js';
@@ -12,7 +13,7 @@ const demo = new URLSearchParams(location.search).has('demo');
 let datos, almacen, vista = 'inicio', mes = L.hoy().slice(0,7), satForm = null;
 const VISTAS = { inicio:['🏠','Inicio'], movimientos:['🧾','Gastos'], cuentas:['💳','Cuentas'], deudas:['🤝','Deudas'], metas:['🎯','Metas'], sat:['📊','SAT'] };
 const COLORES = ['#7fd0ff','#4d6bff','#b18cff','#6ee7b7','#ffd166','#ff8d8d','#f78fd0','#5eead4','#c7d2e0','#ff9f5a'];
-let nombre = '';
+let nombre = '', retoAbierto = null, retoLado = null;
 
 const boton = (accion, col, id, texto, clase='') => `<button class="${clase}" data-accion="${accion}" data-col="${col}" data-id="${esc(id)}">${texto}</button>`;
 const lista = (items, fn, vacio) => items.length ? items.map(fn).join('') : `<p class="suave">${vacio}</p>`;
@@ -46,7 +47,9 @@ const pintar = {
     return `<h2>Me deben</h2>${lista(g('me_deben'),card,'Nadie te debe.')}<h2>Debo</h2>${lista(g('debo'),card,'No debes nada.')}${boton('nuevo','deudas','','Agregar deuda o préstamo','principal')}<p class="suave">Las compras que haces para otros van aquí, no en tus gastos.</p>`;
   },
   metas() {
-    return lista(datos.metas, m => { const p = L.proyeccionMeta(m); return `<div class="tarjeta"><div class="fila"><b>${esc(m.nombre)}</b>${boton('editar','metas',m.id,'Editar')}</div><progress max="100" value="${p.avance}"></progress><small>${$$(m.ahorrado)} de ${$$(m.objetivo)} · ${p.falta===0?'¡Lograda!':p.fecha?`llegas hacia ${p.fecha}`:'pon un ahorro mensual'}${p.necesario?` · para ${esc(m.fechaLimite)} necesitas ${$$(p.necesario)}/mes`:''}</small></div>`; }, 'Crea tus metas: carro, boda, casa.') + boton('nuevo','metas','','Agregar meta','principal');
+    const retos = vistaRetos(datos.retos, almacen?.correo ?? 'yo@demo.mx', retoAbierto, retoLado);
+    if (datos.retos.some(r => r.id === retoAbierto)) return retos;
+    return lista(datos.metas, m => { const p = L.proyeccionMeta(m); return `<div class="tarjeta"><div class="fila"><b>${esc(m.nombre)}</b>${boton('editar','metas',m.id,'Editar')}</div><progress max="100" value="${p.avance}"></progress><small>${$$(m.ahorrado)} de ${$$(m.objetivo)} · ${p.falta===0?'¡Lograda!':p.fecha?`llegas hacia ${p.fecha}`:'pon un ahorro mensual'}${p.necesario?` · para ${esc(m.fechaLimite)} necesitas ${$$(p.necesario)}/mes`:''}</small></div>`; }, 'Crea tus metas: carro, boda, casa.') + boton('nuevo','metas','','Agregar meta','principal') + retos;
   },
   sat() {
     const anios = datos.movimientos.filter(m => m.tipo==='ingreso');
@@ -73,11 +76,30 @@ function comparar() {
   const monto = +$('#cmp-monto').value || 0, dias = +$('#cmp-dias').value || 0;
   caja.innerHTML = lista(datos.cuentas.map(c => [c.nombre, L.rendimiento(c, monto, dias)]).sort((a,b) => b[1]-a[1]), ([n,v]) => `<div class="fila"><span>${esc(n)}</span><b>${$$(v)}</b></div>`, 'Sin cuentas.');
 }
+function actualizarCalculo() {
+  const f = $('#nuevo-reto'); if (f) $('#calculo').textContent = calculo(+f.elements.paso.value, +f.elements.dias.value || 0, !!f.elements.pareja.value);
+}
+async function accionReto(b) {
+  const { reto, id, lado, num } = b.dataset;
+  if (reto === 'abrir') { retoAbierto = id; retoLado = null; scrollTo(0, 0); return render(); }
+  if (reto === 'cerrar') { retoAbierto = null; return render(); }
+  if (reto === 'lado') { retoLado = lado; return render(); }
+  const r = datos.retos.find(x => x.id === retoAbierto);
+  if (reto === 'marcar') await almacen.marcar(r.id, miLado(r, almacen.correo), +num, b.getAttribute('aria-pressed') !== 'true');
+  if (reto === 'borrar' && confirm('¿Borrar el reto para los dos?')) { retoAbierto = null; await almacen.borrarReto(r.id); render(); }
+}
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'nuevo-reto') return;
+  e.preventDefault();
+  const f = e.target.elements, pareja = f.pareja.value.trim().toLowerCase();
+  await almacen.crearReto({ nombre: f.nombre.value.trim(), paso: +f.paso.value, dias: Math.min(400, Math.max(1, Math.round(+f.dias.value))), miembros: pareja && pareja !== almacen.correo ? [pareja] : [] });
+});
 function render() {
   if (!datos) return;
   $('#menu').innerHTML = Object.entries(VISTAS).map(([k,v]) => `<button data-vista="${k}" class="${k===vista?'activa':''}"><span>${v[0]}</span>${v[1]}</button>`).join('');
   $('#pantalla').innerHTML = (demo ? '<p class="suave">Modo demo: datos inventados.</p>' : '') + pintar[vista]();
-  comparar();
+  comparar(); actualizarCalculo();
+  $('#pantalla').classList.toggle('quieto', !!retoAbierto);
 }
 
 // ---------- Formularios ----------
@@ -119,7 +141,8 @@ $('#form').addEventListener('submit', async e => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const { accion, col, id, vista: v } = b.dataset;
-  if (v) { if (v !== vista) satForm = null; vista = v; return render(); }
+  if (b.dataset.reto) return accionReto(b);
+  if (v) { retoAbierto = null; if (v !== vista) satForm = null; vista = v; return render(); }
   if (b.id === 'mas') return abrir('movimientos');
   const item = col && datos[col].find(x => x.id === id);
   if (accion === 'nuevo') abrir(col);
@@ -154,7 +177,7 @@ document.addEventListener('change', async e => {
     for (const c of COLECCIONES) for (const x of r[c] ?? []) await almacen.guardar(c, x);
   } catch { alert('Respaldo inválido.'); }
 });
-document.addEventListener('input', e => { if (e.target.id?.startsWith('cmp-')) comparar(); });
+document.addEventListener('input', e => { if (e.target.id?.startsWith('cmp-')) comparar(); if (e.target.form?.id === 'nuevo-reto') actualizarCalculo(); });
 
 // ---------- Arranque ----------
 const alCambiar = d => { datos = d; $('#menu').hidden = $('#mas').hidden = false; if (!$('#dlg').open) render(); };
@@ -172,7 +195,8 @@ async function arrancar() {
     nombre = u?.displayName?.split(' ')[0] ?? ''; satForm = null; vista = 'inicio';
     if (!u) return pantallaAcceso(fb);
     if (!u.emailVerified) return pantallaVerificar(fb, u);
-    almacen = fb.almacen(u.uid, alCambiar, err => {
+    retoAbierto = null;
+    almacen = fb.almacen(u, alCambiar, err => {
       if (err.code !== 'permission-denied') return alert(err.message);
       datos = null; $('#menu').hidden = $('#mas').hidden = true;
       $('#pantalla').innerHTML = '<div class="tarjeta">No pudimos abrir tus datos. Toca Salir y vuelve a entrar. Si sigue, avisa a Luis.</div>';
