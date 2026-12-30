@@ -9,7 +9,7 @@ PWA de finanzas personales. Plan Spark de Firebase, sin Storage ni Functions.
 3. Authentication > Método de acceso: habilita **Google** y **Correo electrónico/contraseña**.
 4. Firestore Database > Crear base de datos (modo producción, región de México o EE. UU.).
 5. Configuración del proyecto > Tus apps > Web (</>): registra la app y vincúlala a Hosting. No copies claves: la app las lee sola.
-6. En `firestore.rules` cambia los correos de ejemplo por los reales (tú y tu familia).
+6. Las reglas ya permiten registro abierto: no hay que agregar correos.
 7. Doble clic en `publicar.cmd`. La primera vez pide iniciar sesión y elegir el proyecto.
 8. Comparte tu dirección `.web.app`.
 9. En el celular (Chrome): menú > Instalar aplicación.
@@ -18,9 +18,7 @@ PWA de finanzas personales. Plan Spark de Firebase, sin Storage ni Functions.
 En shell.cloud.google.com:
 
     git clone -b pwa https://github.com/LuisDavid10/Dinova.git
-    bash Dinova/publicar.sh tu@gmail.com
-
-No subas a GitHub el `firestore.rules` con correos reales.
+    bash Dinova/publicar.sh
 
 ## Probar sin Firebase
 `npm run build`, luego `npx serve dist` y abre la dirección con `?demo`.
@@ -37,7 +35,7 @@ No subas a GitHub el `firestore.rules` con correos reales.
 Datos en `usuarios/{uid}/{movimientos,cuentas,deudas,metas,recurrentes,ajustes}`.
 
 ## Privacidad
-- Las reglas solo admiten los correos de la lista y cada quien ve lo suyo.
+- Cualquiera puede registrarse; con correo verificado, cada quien ve solo lo suyo.
 - Quien administra el proyecto de Firebase sí puede ver todos los datos desde la consola.
 - Las fotos y PDF no se guardan ni se envían.
 - El texto que registras sí se guarda en Firestore (Google).

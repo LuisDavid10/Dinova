@@ -1,17 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Cada persona ve SOLO sus datos, y solo entran los correos de esta lista.
-    match /usuarios/{uid}/{documento=**} {
+    // Registro abierto: cada cuenta verificada ve y cambia SOLO sus datos.
+    match /usuarios/{uid}/{coleccion}/{id} {
       allow read, write: if request.auth != null
         && request.auth.uid == uid
         && request.auth.token.email_verified == true
-        && request.auth.token.email in [
-          'tu-correo@gmail.com',
-          'novia@gmail.com',
-          'mama@gmail.com',
-          'papa@gmail.com'
-        ];
+        && coleccion in ['movimientos', 'cuentas', 'deudas', 'metas', 'recurrentes', 'ajustes'];
     }
   }
 }

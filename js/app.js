@@ -175,7 +175,7 @@ async function arrancar() {
     almacen = fb.almacen(u.uid, alCambiar, err => {
       if (err.code !== 'permission-denied') return alert(err.message);
       datos = null; $('#menu').hidden = $('#mas').hidden = true;
-      $('#pantalla').innerHTML = `<div class="tarjeta">Tu cuenta todavía no tiene permiso. Pídele a Luis que agregue este correo:<br><b>${esc(u.email)}</b></div>`;
+      $('#pantalla').innerHTML = '<div class="tarjeta">No pudimos abrir tus datos. Toca Salir y vuelve a entrar. Si sigue, avisa a Luis.</div>';
     });
   });
 }

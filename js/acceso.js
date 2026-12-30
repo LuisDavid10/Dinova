@@ -30,7 +30,7 @@ export function pantallaAcceso(fb) {
       <button class="principal" value="entrar">Entrar</button>
       <button value="crear">Crear cuenta</button>
       <button type="button" id="olvide" class="enlace">¿Olvidaste tu contraseña?</button>
-    </form><p id="aviso" role="status"></p></div>`;
+    </form><p id="aviso" role="status"></p><p><small>Tus datos se guardan en Firebase (Google). El administrador de la app tiene acceso técnico a ellos.</small></p></div>`;
   const form = $('#acceso');
   const datos = () => [form.elements.correo.value.trim().toLowerCase(), form.elements.clave.value];
   $('#google').onclick = () => intentar(() => fb.entrar());
