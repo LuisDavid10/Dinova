@@ -14,6 +14,14 @@ PWA de finanzas personales. Plan Spark de Firebase, sin Storage ni Functions.
 8. Comparte tu dirección `.web.app`.
 9. En el celular (Chrome): menú > Instalar aplicación.
 
+## Publicar desde el celular
+En shell.cloud.google.com:
+
+    git clone -b pwa https://github.com/LuisDavid10/Dinova.git
+    bash Dinova/publicar.sh tu@gmail.com
+
+No subas a GitHub el `firestore.rules` con correos reales.
+
 ## Probar sin Firebase
 `npm run build`, luego `npx serve dist` y abre la dirección con `?demo`.
 
