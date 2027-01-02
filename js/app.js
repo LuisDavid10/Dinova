@@ -4,7 +4,7 @@ import { TABLAS, simular } from './sat.js';
 import { vistaRetos, calculo, miLado, juntado } from './reto.js';
 import { leerArchivo } from './lectores.js';
 import { pantallaAcceso, pantallaVerificar } from './acceso.js';
-import { COLECCIONES, almacenDemo, iniciarFirebase } from './datos.js';
+import { COLECCIONES, nuevoId, almacenDemo, iniciarFirebase } from './datos.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -13,7 +13,7 @@ const demo = new URLSearchParams(location.search).has('demo');
 let datos, almacen, vista = 'inicio', mes = L.hoy().slice(0,7), satForm = null;
 const VISTAS = { inicio:['🏠','Inicio'], movimientos:['🧾','Gastos'], cuentas:['💳','Cuentas'], deudas:['🤝','Deudas'], metas:['🎯','Metas'], sat:['📊','SAT'] };
 const COLORES = ['#7fd0ff','#4d6bff','#b18cff','#6ee7b7','#ffd166','#ff8d8d','#f78fd0','#5eead4','#c7d2e0','#ff9f5a'];
-let nombre = '', retoAbierto = null, retoLado = null, sesion = null;
+let nombre = '', deudaAbierta = null, retoAbierto = null, retoLado = null, sesion = null;
 
 const boton = (accion, col, id, texto, clase='') => `<button class="${clase}" data-accion="${accion}" data-col="${col}" data-id="${esc(id)}">${texto}</button>`;
 const lista = (items, fn, vacio) => items.length ? items.map(fn).join('') : `<p class="suave">${vacio}</p>`;
@@ -39,24 +39,28 @@ const pintar = {
     return `<label>Mes<input type="month" id="mes" value="${mes}"></label>` + lista(ms, m => `<div class="tarjeta fila"><div><b class="${m.tipo==='ingreso'?'bien':m.tipo==='gasto'?'mal':''}">${$$(m.monto)}</b> ${esc(m.categoria)}<br><small>${esc(m.fecha)} · ${esc(m.tipo)} · ${esc(m.nota)}</small></div>${boton('editar','movimientos',m.id,'Editar')}</div>`, 'Nada registrado este mes.');
   },
   cuentas() {
-    return lista(datos.cuentas, c => `<div class="tarjeta"><div class="fila"><b>${esc(c.nombre)}</b>${boton('editar','cuentas',c.id,'Editar')}</div>${$$(c.saldo)} al ${esc(c.tasa)}% ${c.tope?'hasta '+$$(c.tope):''}<br><small>Estimado 30 días: ${$$(L.rendimiento(c, +c.saldo||0, 30))} antes de impuestos${c.finPromo?` · promo hasta ${esc(c.finPromo)}${c.finPromo<L.hoy()?' (VENCIDA)':''}`:''}<br>${esc(c.condiciones)}</small></div>`, 'Agrega tus cuentas.') +
+    const total = k => datos.cuentas.reduce((s,c) => s + (+c[k]||0), 0);
+    const resumen = datos.cuentas.length ? `<div class="tarjeta fila"><span>Puedo usar<br><b class="bien">${$$(total('saldo'))}</b></span><span>Apartado<br><b>${$$(total('apartado'))}</b></span></div>` : '';
+    return resumen + lista(datos.cuentas, c => `<div class="tarjeta"><div class="fila"><b>${esc(c.nombre)}</b>${boton('editar','cuentas',c.id,'Editar')}</div><b class="${c.saldo<0?'mal':''}">${$$(c.saldo)}</b> disponible${+c.apartado?` · 🔒 ${$$(c.apartado)} apartado`:''}<br>al ${esc(c.tasa)}% ${c.tope?'hasta '+$$(c.tope):''}<br><small>Estimado 30 días: ${$$(L.rendimiento(c, (+c.saldo||0) + (+c.apartado||0), 30))} antes de impuestos${c.finPromo?` · promo hasta ${esc(c.finPromo)}${c.finPromo<L.hoy()?' (VENCIDA)':''}`:''}<br>${esc(c.condiciones)}</small></div>`, 'Agrega tus cuentas.') +
     boton('nuevo','cuentas','','Agregar cuenta','principal') +
     `<h2>¿Dónde me conviene?</h2><div class="tarjeta"><label>Monto<input id="cmp-monto" type="number" value="10000"></label><label>Días<input id="cmp-dias" type="number" value="90"></label><div id="cmp"></div></div>`;
   },
   deudas() {
+    const una = datos.deudas.find(d => d.id === deudaAbierta);
+    if (una) return detalleDeuda(una);
     const g = s => datos.deudas.filter(d => d.sentido === s).sort((a,b) => L.pendiente(b) - L.pendiente(a));
-    const card = d => `<div class="tarjeta"><div class="fila"><b>${esc(d.persona)}</b><b>${L.pendiente(d)?$$(L.pendiente(d)):'Liquidada'}</b></div><small>${esc(d.fecha)} · ${esc(d.concepto)} · abonado ${$$(d.abonado)} de ${$$(d.monto)}</small><div>${L.pendiente(d)?boton('abonar','deudas',d.id,'Abonar','principal'):''} ${boton('editar','deudas',d.id,'Editar')}</div></div>`;
+    const card = d => { const p = proyectar(d); return `<div class="tarjeta" data-ver="${esc(d.id)}"><div class="fila"><b>${esc(d.persona)}</b><b>${p.falta?$$(p.falta):'Liquidada'}</b></div><small>${esc(d.concepto)} · abonado ${$$(d.abonado)} de ${$$(d.monto)}${p.fecha?` · terminas en ${mesLargo(p.fecha)}`:''}</small><progress max="${+d.monto||1}" value="${+d.abonado||0}"></progress><div>${p.falta?boton('abonar','deudas',d.id,'Abonar','principal'):''} ${boton('ver','deudas',d.id,'Ver historial')} ${boton('editar','deudas',d.id,'Editar')}</div></div>`; };
     return `<h2>Me deben</h2>${lista(g('me_deben'),card,'Nadie te debe.')}<h2>Debo</h2>${lista(g('debo'),card,'No debes nada.')}${boton('nuevo','deudas','','Agregar deuda o préstamo','principal')}<p class="suave">Las compras que haces para otros van aquí, no en tus gastos.</p>`;
   },
   metas() {
     const retos = vistaRetos(datos.retos, almacen?.correo ?? 'yo@demo.mx', retoAbierto, retoLado);
     if (datos.retos.some(r => r.id === retoAbierto)) return retos;
-    return consejo() + lista(datos.metas, m => { const p = L.proyeccionMeta(m); return `<div class="tarjeta"><div class="fila"><b>${esc(m.nombre)}</b>${boton('editar','metas',m.id,'Editar')}</div><progress max="100" value="${p.avance}"></progress><small>${$$(m.ahorrado)} de ${$$(m.objetivo)} · ${p.falta===0?'¡Lograda!':p.fecha?`llegas hacia ${p.fecha}`:'pon un ahorro mensual'}${p.necesario?` · para ${esc(m.fechaLimite)} necesitas ${$$(p.necesario)}/mes`:''}</small>${(m.aportes??[]).slice(-3).reverse().map(x => `<br><small>✅ ${esc(x.fecha)} · ${$$(x.monto)} · ${esc(x.donde)}</small>`).join('')}<div>${boton('aportar','metas',m.id,'Aportar','principal')}</div></div>`; }, 'Crea tus metas: carro, boda, casa.') + boton('nuevo','metas','','Agregar meta','principal') + retos;
+    return consejo() + lista(datos.metas, m => { const p = L.proyeccionMeta(m); return `<div class="tarjeta"><div class="fila"><b>${esc(m.nombre)}</b>${boton('editar','metas',m.id,'Editar')}</div><progress max="100" value="${p.avance}"></progress><small>${$$(m.ahorrado)} de ${$$(m.objetivo)} · ${p.falta===0?'¡Lograda!':p.fecha?`llegas hacia ${p.fecha}`:'pon un ahorro mensual'}${p.necesario?` · para ${esc(m.fechaLimite)} necesitas ${$$(p.necesario)}/mes`:''}</small>${(m.aportes??[]).slice(-3).reverse().map(x => `<br><small>✅ ${esc(x.fecha)} · ${$$(x.monto)} · ${esc(x.donde)}</small>`).join('')}<div>${boton('aportar','metas',m.id,'Aportar','principal')} ${(m.aportes??[]).some(x => x.de === undefined) ? boton('descontar','metas',m.id,'Descontar de mi cuenta') : ''}</div></div>`; }, 'Crea tus metas: carro, boda, casa.') + boton('nuevo','metas','','Agregar meta','principal') + retos;
   },
   perfil() {
     return `<h2>Mi perfil</h2><div class="tarjeta"><label>Mi nombre<input id="mi-nombre" maxlength="40" value="${esc(miNombre())}"></label><small>${esc(sesion?.u.email ?? 'Modo demo')}</small></div>
     <div class="tarjeta"><p>${datos.movimientos.length} movimientos · ${datos.metas.length} metas · ${datos.retos.length} retos</p><button data-accion="exportar">Exportar respaldo</button> ${sesion ? '<button data-accion="clave">Cambiar contraseña</button> <button data-accion="salir" class="mal">Cerrar sesión</button>' : ''}</div>
-    <p class="suave">DINOVA versión 1.0</p>`;
+    <p class="suave">DINOVA versión 1.1</p>`;
   },
   sat() {
     const anios = datos.movimientos.filter(m => m.tipo==='ingreso');
@@ -90,16 +94,63 @@ function consejo() {
   if (total < 1000) return '';
   return `<div class="tarjeta">💡 Llevas <b>${$$(total)}</b> apartados. Tenlos en una cuenta que dé rendimiento (SOFIPO, banco o CETES) y revisa la tasa cada 3 meses. Si los vas a usar en uno o dos años, no los metas en acciones: pueden bajar justo cuando los necesites.</div>`;
 }
-// Ventana para confirmar con fecha, monto y dónde quedó el dinero.
-function preguntar(titulo, { monto, donde, nota } = {}, hacer) {
+const mesLargo = f => { const [a,m] = f.split('-'); return new Date(+a, m-1, 1).toLocaleDateString('es-MX', { month:'long', year:'numeric' }); };
+const pagoFijo = d => datos.recurrentes.find(p => p.deudaId === d.id);
+const proyectar = d => L.proyeccionDeuda(d, pagoFijo(d)?.monto);
+const nombreCuenta = id => datos.cuentas.find(c => c.id === id)?.nombre;
+function detalleDeuda(d) {
+  const p = proyectar(d), debo = d.sentido === 'debo', abonos = [...(d.abonos ?? [])].sort((a,b) => a.fecha.localeCompare(b.fecha));
+  const previo = Math.max(0, (+d.abonado||0) - abonos.reduce((s,x) => s + x.monto, 0));
+  let resta = (+d.monto||0) - previo;
+  const filas = abonos.map(x => { resta -= x.monto; const cuenta = nombreCuenta(x.cuenta);
+    return `<div class="tarjeta fila"><div><b>${$$(x.monto)}</b> · ${esc(x.fecha)}<br><small>${cuenta?`${debo?'salió de':'llegó a'} ${esc(cuenta)} · `:''}quedaban ${$$(Math.max(0, resta))}</small></div><button class="mal" data-accion="quitar" data-col="deudas" data-id="${esc(d.id)}" data-abono="${d.abonos.indexOf(x)}">Quitar</button></div>`; });
+  return `<button data-accion="volver">← Volver a deudas</button><h2>${esc(d.persona)}</h2>
+    <div class="tarjeta"><small>${debo?'Le debo':'Me debe'} · ${esc(d.concepto)} · desde ${esc(d.fecha)}</small><div class="fila"><span>${debo?'He abonado':'Me ha abonado'}<br><b class="bien">${$$(d.abonado)}</b> de ${$$(d.monto)}</span><span>Falta<br><b class="${p.falta?'mal':'bien'}">${$$(p.falta)}</b></span></div><progress max="${+d.monto||1}" value="${+d.abonado||0}"></progress>
+    <p>${!p.falta ? '🎉 Liquidada.' : p.fecha ? `A ${$$(p.ritmo)} al mes ${p.meses===1?'falta 1 pago':`faltan ${p.meses} pagos`}: terminas en <b>${mesLargo(p.fecha)}</b>.` : 'Toca Editar y pon cuánto se paga al mes para ver cuándo termina.'}</p>
+    ${p.necesario ? `<p class="${p.ritmo && p.ritmo < p.necesario ? 'mal' : ''}">Para acabar en ${mesLargo(d.fechaLimite)} ${debo?'necesitas abonar':'te tiene que abonar'} ${$$(p.necesario)} al mes.</p>` : ''}
+    <div>${p.falta?boton('abonar','deudas',d.id,'Abonar','principal'):''} ${boton('editar','deudas',d.id,'Editar')}</div></div>
+    <h2>Historial de pagos</h2>${filas.reverse().join('') || '<p class="suave">Todavía no hay pagos con fecha.</p>'}
+    ${previo ? `<p class="suave">Además ${$$(previo)} abonados antes, sin fecha.</p>` : ''}`;
+}
+// Cambia saldos; signo -1 deshace.
+async function ajustar(cambios, signo = 1) {
+  for (const [id, x] of Object.entries(cambios)) { const c = datos.cuentas.find(y => y.id === id); if (c) await almacen.guardar('cuentas', L.conCambio(c, x, signo)); }
+}
+const recordado = k => { try { return localStorage.getItem('dinova-' + k); } catch { return null; } };
+const recordar = (k, v) => { try { localStorage.setItem('dinova-' + k, v); } catch {} };
+function selector(name, titulo, opciones, elegido) {
+  return `<label>${titulo}<select name="${name}" required>${elegido == null ? '<option value="" disabled selected>Elige…</option>' : ''}${opciones.map(([v,t]) => `<option value="${esc(v)}" ${v===elegido?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+}
+// Ventana para confirmar con fecha, monto, cuenta y dónde quedó el dinero.
+// cuenta: 'sale' | 'entra' (un pago o cobro). ahorro: apartar de una cuenta.
+function preguntar(titulo, { monto, cuenta, ahorro, nota } = {}, hacer) {
   editando = { hacer };
+  const cuentas = datos.cuentas.map(c => [c.id, `${c.nombre} (${$$(c.saldo)})`]);
+  const opciones = [...cuentas, ['-', 'Efectivo o no descontar']];
+  const previa = k => { const v = recordado(k); return v && (v === 'misma' || v === '-' || cuentas.some(c => c[0] === v)) ? v : null; };
   $('#form').innerHTML = `<h2>${esc(titulo)}</h2>${nota ? `<p class="suave">${esc(nota)}</p>` : ''}
     ${monto === undefined ? '' : `<label>Monto<input name="monto" type="number" step="0.01" min="0.01" inputmode="decimal" required value="${esc(monto)}"></label>`}
     <label>Fecha<input name="fecha" type="date" required value="${L.hoy()}"></label>
-    ${donde ? `<label>¿Dónde lo dejaste?<input name="donde" list="lugares" maxlength="40" required placeholder="SOFIPO, tarjeta, efectivo"></label><datalist id="lugares">${[...datos.cuentas.map(c => c.nombre), 'Efectivo'].map(n => `<option value="${esc(n)}">`).join('')}</datalist>` : ''}
+    ${cuenta && cuentas.length ? selector('cuenta', cuenta === 'sale' ? '¿De qué cuenta salió?' : '¿A qué cuenta llegó?', opciones, previa(cuenta)) : ''}
+    ${ahorro && cuentas.length ? selector('de', '¿De qué cuenta lo sacaste?', opciones, previa('de')) + selector('a', '¿Dónde quedó guardado?', [['misma','Apartado en esa misma cuenta'], ...datos.cuentas.map(c => [c.id, 'En ' + c.nombre]), ['-','En efectivo o en otro lado']], previa('a') ?? 'misma') : ''}
+    ${ahorro ? `<label>Nombre del apartado (opcional)<input name="donde" maxlength="40" value="${esc(recordado('donde') ?? '')}" placeholder="Casita, boda"></label>` : ''}
     <div class="fila"><button value="cancelar" formnovalidate>Cancelar</button><button class="principal" value="ok">Confirmar</button></div>`;
   $('#dlg').showModal();
 }
+// Traduce lo elegido en la ventana a lo que se guarda junto al aporte.
+function ahorroElegido(v) {
+  for (const k of ['de','a']) if (v[k]) recordar(k, v[k]);
+  const de = v.de && v.de !== '-' ? v.de : '', a = v.a === '-' ? '' : v.a === 'misma' ? de : v.a || '';
+  const texto = v.donde?.trim() ?? ''; recordar('donde', texto);
+  return { fecha: v.fecha, de, a, donde: texto || nombreCuenta(a) || 'Efectivo' };
+}
+const cuentaElegida = (v, tipo) => { if (v.cuenta) recordar(tipo, v.cuenta); return v.cuenta && v.cuenta !== '-' ? v.cuenta : ''; };
+async function abonar(d, { fecha, monto, cuenta }, extra = {}) {
+  const n = Math.min(monto, L.pendiente(d)); if (n <= 0) return;
+  await almacen.guardar('deudas', { ...d, abonado: (+d.abonado||0) + n, abonos: [...(d.abonos ?? []), { fecha, monto: n, cuenta, ...extra }] });
+}
+const saldoCuenta = (id, n) => id ? ajustar({ [id]: { saldo: n, apartado: 0 } }) : null;
+const sinDescontar = (r, lado) => (r[lado] ?? []).filter(n => r['f' + lado[1]]?.[n]?.de === undefined);
 function actualizarCalculo() {
   const f = $('#nuevo-reto'); if (f) $('#calculo').textContent = calculo(+f.elements.paso.value, +f.elements.dias.value || 0, !!f.elements.pareja.value);
 }
@@ -111,8 +162,19 @@ async function accionReto(b) {
   const r = datos.retos.find(x => x.id === retoAbierto);
   if (reto === 'marcar') {
     const mio = miLado(r, almacen.correo), n = +num;
-    if (b.getAttribute('aria-pressed') === 'true') { if (confirm(`¿Quitar los $${n}?`)) await almacen.marcar(r.id, mio, n, false); }
-    else preguntar(`¿Ya apartaste $${n}?`, { donde: true, nota: 'Haz la transferencia o guarda el efectivo y después confirma.' }, v => almacen.marcar(r.id, mio, n, true, v));
+    if (b.getAttribute('aria-pressed') === 'true') {
+      const x = r['f' + mio[1]]?.[n];
+      if (confirm(`¿Quitar los $${n}?${x?.de || x?.a ? ' Se regresan a tu cuenta.' : ''}`)) { await almacen.marcar(r.id, mio, n, false); if (x) await ajustar(L.apartar(x.de, x.a, n), -1); }
+    }
+    else preguntar(`¿Ya apartaste $${n}?`, { ahorro: true, nota: 'Haz la transferencia o guarda el efectivo y después confirma.' }, async v => { const x = ahorroElegido(v); await almacen.marcar(r.id, mio, n, true, x); await ajustar(L.apartar(x.de, x.a, n)); });
+  }
+  if (reto === 'descontar') {
+    const mio = miLado(r, almacen.correo), faltan = sinDescontar(r, mio), suma = faltan.reduce((s,n) => s+n, 0);
+    preguntar(`Descontar ${$$(suma)} que ya apartaste`, { ahorro: true, nota: 'Si ya habías bajado a mano el saldo de esa cuenta, cancela: se restaría dos veces.' }, async v => {
+      const x = ahorroElegido(v);
+      for (const n of faltan) { const previo = r['f' + mio[1]]?.[n]; await almacen.marcar(r.id, mio, n, true, { ...x, fecha: previo?.fecha ?? x.fecha }); }
+      await ajustar(L.apartar(x.de, x.a, suma));
+    });
   }
   if (reto === 'borrar' && confirm('¿Borrar el reto para los dos?')) { retoAbierto = null; await almacen.borrarReto(r.id); render(); }
 }
@@ -126,6 +188,11 @@ function render() {
   if (!datos) return;
   $('#menu').innerHTML = Object.entries(VISTAS).map(([k,v]) => `<button data-vista="${k}" class="${k===vista?'activa':''}"><span>${v[0]}</span>${v[1]}</button>`).join('');
   $('#pantalla').innerHTML = (demo ? '<p class="suave">Modo demo: datos inventados.</p>' : '') + pintar[vista]();
+  const r = vista === 'metas' && datos.retos.find(x => x.id === retoAbierto);
+  if (r && datos.cuentas.length) {
+    const suma = sinDescontar(r, miLado(r, almacen.correo)).reduce((s,n) => s+n, 0);
+    if (suma) $('#pantalla .casillas').insertAdjacentHTML('beforebegin', `<div class="tarjeta">Tienes ${$$(suma)} tachados que no se han restado de ninguna cuenta.<br><button class="principal" data-reto="descontar">Descontarlos</button></div>`);
+  }
   comparar(); actualizarCalculo();
   $('#pantalla').classList.toggle('quieto', !!retoAbierto);
 }
@@ -133,12 +200,13 @@ function render() {
 // ---------- Formularios ----------
 const CAMPOS = {
   movimientos: [['monto','Monto','number'],['tipo','Tipo',['gasto','ingreso','reembolso','traspaso']],['categoria','Categoría',L.CATEGORIAS],['fecha','Fecha','date'],['origen','Si es ingreso, origen',['otro','chambita','nomina']],['nota','Nota','text']],
-  cuentas: [['nombre','Nombre del banco o app','text'],['saldo','Saldo','number'],['tasa','Tasa anual %','number'],['tope','Tope de esa tasa (vacío = sin tope)','number'],['tasaExcedente','Tasa arriba del tope %','number'],['finPromo','Fin de promoción','date'],['tasaDespues','Tasa al terminar la promo %','number'],['condiciones','Condiciones','text']],
-  deudas: [['sentido','¿Quién debe?',['me_deben','debo']],['persona','Persona','text'],['concepto','Concepto','text'],['monto','Monto total','number'],['abonado','Ya abonado','number'],['fecha','Fecha','date']],
+  cuentas: [['nombre','Nombre del banco o app','text'],['saldo','Saldo disponible (sin lo apartado)','number'],['apartado','Apartado (ahorro que no vas a gastar)','number'],['tasa','Tasa anual %','number'],['tope','Tope de esa tasa (vacío = sin tope)','number'],['tasaExcedente','Tasa arriba del tope %','number'],['finPromo','Fin de promoción','date'],['tasaDespues','Tasa al terminar la promo %','number'],['condiciones','Condiciones','text']],
+  deudas: [['sentido','¿Quién debe?',['me_deben','debo']],['persona','Persona','text'],['concepto','Concepto','text'],['monto','Monto total','number'],['abonado','Ya abonado','number'],['fecha','Fecha','date'],['mensual','Pago al mes (opcional)','number'],['fechaLimite','Quiero que termine en (opcional)','month']],
   metas: [['nombre','Nombre','text'],['objetivo','Objetivo','number'],['ahorrado','Llevas (en el carro: lo ya pagado)','number'],['mensual','Aportas al mes','number'],['fechaLimite','Fecha deseada','month']],
-  recurrentes: [['nombre','Nombre','text'],['clase','¿Es pago o cobro?',['pago','cobro']],['monto','Monto','number'],['categoria','Categoría',L.CATEGORIAS],['semana','Semana del mes (1 a 4)','number'],['metaId','Abona a la meta','meta']],
+  recurrentes: [['nombre','Nombre','text'],['clase','¿Es pago o cobro?',['pago','cobro']],['monto','Monto','number'],['categoria','Categoría',L.CATEGORIAS],['semana','Semana del mes (1 a 4)','number'],['deudaId','¿Es abono de una deuda?','deuda'],['metaId','¿Abona a una meta de ahorro?','meta']],
 };
 function control([k,t,tipo], v) {
+  if (tipo === 'deuda') tipo = [['','No'], ...datos.deudas.map(d => [d.id, `${d.sentido === 'debo' ? 'Debo a' : 'Me debe'} ${d.persona} · ${d.concepto}`])];
   if (tipo === 'meta') tipo = [['','Ninguna'], ...datos.metas.map(m => [m.id, m.nombre])];
   if (Array.isArray(tipo)) return `<label>${t}<select name="${k}">${tipo.map(o => { const [val,txt] = Array.isArray(o)?o:[o,o.replace('_',' ')]; return `<option value="${esc(val)}" ${val===v?'selected':''}>${esc(txt)}</option>`; }).join('')}</select></label>`;
   const extra = tipo === 'number' ? 'step="0.01" min="0" inputmode="decimal"' : '';
@@ -168,27 +236,58 @@ $('#form').addEventListener('submit', async e => {
 });
 
 document.addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button');
+  if (!b) { const t = e.target.closest('[data-ver]'); if (t) { deudaAbierta = t.dataset.ver; scrollTo(0, 0); render(); } return; }
   const { accion, col, id, vista: v } = b.dataset;
   if (b.dataset.reto) return accionReto(b);
-  if (v) { retoAbierto = null; if (v !== vista) satForm = null; vista = v; return render(); }
+  if (v) { deudaAbierta = null; retoAbierto = null; if (v !== vista) satForm = null; vista = v; return render(); }
   if (b.id === 'mas') return abrir('movimientos');
   const item = col && datos[col].find(x => x.id === id);
   if (accion === 'nuevo') abrir(col);
   if (accion === 'editar') abrir(col, item);
   if (accion === 'borrar' && confirm('¿Borrar este registro?')) { await almacen.borrar(editando.col, editando.item.id); $('#dlg').close(); }
-  if (accion === 'abonar') preguntar(item.sentido === 'debo' ? `Pago a ${item.persona}` : `${item.persona} te pagó`, { monto: L.pendiente(item) }, v => {
-    const n = Math.min(+v.monto, L.pendiente(item));
-    return almacen.guardar('deudas', { ...item, abonado: (+item.abonado||0) + n, abonos: [...(item.abonos ?? []), { fecha: v.fecha, monto: n }] });
+  if (accion === 'ver') { deudaAbierta = id; scrollTo(0, 0); render(); }
+  if (accion === 'volver') { deudaAbierta = null; render(); }
+  if (accion === 'abonar') { const debo = item.sentido === 'debo', tipo = debo ? 'sale' : 'entra';
+    preguntar(debo ? `Pago a ${item.persona}` : `${item.persona} te pagó`, { monto: L.pendiente(item), cuenta: tipo }, async v => {
+      const n = Math.min(+v.monto, L.pendiente(item)), cuenta = cuentaElegida(v, tipo);
+      await abonar(item, { fecha: v.fecha, monto: n, cuenta });
+      await saldoCuenta(cuenta, debo ? -n : n);
+    });
+  }
+  if (accion === 'quitar') {
+    const i = +b.dataset.abono, x = item.abonos[i];
+    if (confirm(`¿Quitar el pago de ${$$(x.monto)} del ${x.fecha}?${x.cuenta ? ' También se corrige el saldo.' : ''}`)) {
+      await almacen.guardar('deudas', { ...item, abonado: Math.max(0, (+item.abonado||0) - x.monto), abonos: item.abonos.filter((_, k) => k !== i) });
+      await saldoCuenta(x.cuenta, item.sentido === 'debo' ? x.monto : -x.monto);
+      if (x.mov) await almacen.borrar('movimientos', x.mov);
+      const fijo = datos.recurrentes.find(p => p.id === x.fijo);
+      if (fijo?.pagadoFecha === x.fecha) await almacen.guardar('recurrentes', { ...fijo, pagadoMes: '', pagadoFecha: '' });
+    }
+  }
+  if (accion === 'aportar') preguntar(`Aportar a ${item.nombre}`, { monto: item.mensual || '', ahorro: true }, async v => {
+    const x = ahorroElegido(v), n = +v.monto;
+    await almacen.guardar('metas', { ...item, ahorrado: (+item.ahorrado||0) + n, aportes: [...(item.aportes ?? []), { ...x, monto: n }] });
+    await ajustar(L.apartar(x.de, x.a, n));
   });
-  if (accion === 'aportar') preguntar(`Aportar a ${item.nombre}`, { monto: item.mensual || '', donde: true }, v =>
-    almacen.guardar('metas', { ...item, ahorrado: (+item.ahorrado||0) + +v.monto, aportes: [...(item.aportes ?? []), { fecha: v.fecha, monto: +v.monto, donde: v.donde.trim() }] }));
+  if (accion === 'descontar') {
+    const faltan = item.aportes.filter(x => x.de === undefined), suma = faltan.reduce((s,x) => s + x.monto, 0);
+    preguntar(`Descontar ${$$(suma)} de ${item.nombre}`, { ahorro: true, nota: 'Si ya habías bajado a mano el saldo de esa cuenta, cancela: se restaría dos veces.' }, async v => {
+      const x = ahorroElegido(v);
+      await almacen.guardar('metas', { ...item, aportes: item.aportes.map(y => y.de === undefined ? { ...y, de: x.de, a: x.a } : y) });
+      await ajustar(L.apartar(x.de, x.a, suma));
+    });
+  }
   if (accion === 'pagar') {
-    const cobro = item.clase === 'cobro';
-    preguntar(cobro ? `¿Recibiste ${item.nombre}?` : `¿Pagaste ${item.nombre}?`, { monto: item.monto, nota: cobro ? 'Se registra como ingreso. Si también subes el XML de tu nómina, borra uno para no duplicar.' : 'Se registra como gasto.' }, async v => {
+    const cobro = item.clase === 'cobro', tipo = cobro ? 'entra' : 'sale';
+    const deuda = datos.deudas.find(d => d.id === item.deudaId);
+    preguntar(cobro ? `¿Recibiste ${item.nombre}?` : `¿Pagaste ${item.nombre}?`, { monto: item.monto, cuenta: tipo, nota: (cobro ? 'Se registra como ingreso. Si también subes el XML de tu nómina, borra uno para no duplicar.' : 'Se registra como gasto.') + (deuda ? ` Se abona a la deuda con ${deuda.persona}.` : '') }, async v => {
       satForm = null;
+      const cuenta = cuentaElegida(v, tipo), mov = nuevoId();
       await almacen.guardar('recurrentes', { ...item, pagadoMes: v.fecha.slice(0,7), pagadoFecha: v.fecha });
-      await almacen.guardar('movimientos', { fecha: v.fecha, monto: +v.monto, tipo: cobro ? 'ingreso' : 'gasto', categoria: item.categoria, nota: item.nombre });
+      await almacen.guardar('movimientos', { id: mov, fecha: v.fecha, monto: +v.monto, tipo: cobro ? 'ingreso' : 'gasto', categoria: item.categoria, nota: item.nombre });
+      await saldoCuenta(cuenta, cobro ? +v.monto : -v.monto);
+      if (deuda) await abonar(deuda, { fecha: v.fecha, monto: +v.monto, cuenta }, { mov, fijo: item.id });
       const meta = !cobro && datos.metas.find(m => m.id === item.metaId);
       if (meta) await almacen.guardar('metas', { ...meta, ahorrado: (+meta.ahorrado||0) + +v.monto });
     });

@@ -38,3 +38,5 @@ dialog::backdrop{background:#000b;backdrop-filter:blur(4px)}
 .casillas button{padding:4px;min-height:44px}.casillas button:disabled{cursor:default}
 .m0{--lado:#4d8dff}.m1{--lado:#f472b6}.m0 progress,.m1 progress{accent-color:var(--lado)}
 .casillas button[aria-pressed=true]{background:var(--lado);color:#06102b;text-decoration:line-through;border-color:var(--lado)}
+
+[data-ver]{cursor:pointer}

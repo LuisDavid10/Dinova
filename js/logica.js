@@ -55,3 +55,37 @@ export function estadoPago(p, fecha = hoy()) {
   if (dia > ini + 6) return 'atrasado';
   return dia >= ini ? 'toca esta semana' : 'pendiente';
 }
+
+// Efecto en cuentas: { idCuenta: { saldo, apartado } }.
+// Apartar: sale del disponible de "de" y queda apartado en "a" ('misma' = la misma cuenta).
+export function apartar(de, a, n) {
+  const c = {}, sumar = (id, k, v) => { c[id] ??= { saldo: 0, apartado: 0 }; c[id][k] = r2(c[id][k] + v); };
+  if (de) sumar(de, 'saldo', -n);
+  const destino = a === 'misma' ? de : a;
+  if (destino) sumar(destino, 'apartado', n);
+  return c;
+}
+export const conCambio = (cuenta, x, signo = 1) => ({ ...cuenta, saldo: r2((+cuenta.saldo || 0) + signo * x.saldo), apartado: r2((+cuenta.apartado || 0) + signo * x.apartado) });
+
+// Cuándo se termina una deuda. Ritmo: lo acordado al mes o, si no hay, el promedio de los meses con abonos.
+export function proyeccionDeuda(d, mensualFijo = 0, desde = hoy()) {
+  const falta = pendiente(d), abonos = d.abonos ?? [];
+  const porMes = {};
+  for (const x of abonos) porMes[x.fecha.slice(0,7)] = r2((porMes[x.fecha.slice(0,7)] || 0) + x.monto);
+  const montos = Object.values(porMes);
+  const promedio = montos.length >= 2 ? r2(montos.reduce((s,n) => s+n, 0) / montos.length) : 0;
+  const ritmo = Number(d.mensual) || Number(mensualFijo) || promedio;
+  const [a, m] = desde.split('-').map(Number), actual = a*12 + m - 1;
+  const primero = porMes[desde.slice(0,7)] ? 1 : 0; // si este mes ya se pagó, el siguiente pago es el otro mes
+  let meses = null, fecha = null, necesario = null;
+  if (falta && ritmo) {
+    meses = Math.ceil(falta / ritmo);
+    const t = actual + primero + meses - 1;
+    fecha = `${Math.floor(t/12)}-${String(t%12+1).padStart(2,'0')}`;
+  }
+  if (falta && d.fechaLimite) {
+    const [fa, fm] = d.fechaLimite.split('-').map(Number);
+    necesario = r2(falta / Math.max(1, (fa*12+fm-1) - (actual+primero) + 1));
+  }
+  return { falta, ritmo, meses, fecha, necesario };
+}
