@@ -89,3 +89,18 @@ export function proyeccionDeuda(d, mensualFijo = 0, desde = hoy()) {
   }
   return { falta, ritmo, meses, fecha, necesario };
 }
+
+// Cómo mueve un movimiento los saldos; con "antes" primero se deshace lo anterior (editar o borrar).
+export function efectoMov(nuevo, antes) {
+  const c = {};
+  const aplicar = (m, signo) => {
+    if (!m) return;
+    const n = (Number(m.monto) || 0) * signo;
+    const sumar = (id, v) => { if (!id) return; c[id] ??= { saldo: 0, apartado: 0 }; c[id].saldo = r2(c[id].saldo + v); };
+    sumar(m.cuenta, m.tipo === 'ingreso' || m.tipo === 'reembolso' ? n : -n);
+    if (m.tipo === 'traspaso') sumar(m.destino, n);
+  };
+  aplicar(antes, -1); aplicar(nuevo, 1);
+  return c;
+}
+export const esEfectivo = c => !!c.efectivo || /cartera|efectivo/i.test(c.nombre ?? '');

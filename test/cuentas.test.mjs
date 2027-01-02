@@ -15,3 +15,12 @@ test('estima cuándo termina una deuda', () => {
   assert.equal(p.meses, 4); assert.equal(p.fecha, '2027-05'); assert.equal(p.necesario, 2666.67);
   assert.equal(proyeccionDeuda({ monto: 100, abonado: 0 }, 0, '2027-01-02').fecha, null);
 });
+test('gastos, ingresos y traspasos mueven saldos; editar y borrar lo deshacen', async () => {
+  const { efectoMov } = await import('../js/logica.js');
+  const g = { tipo: 'gasto', monto: 100, cuenta: 'k' };
+  assert.equal(efectoMov(g).k.saldo, -100);
+  assert.equal(efectoMov({ ...g, monto: 130 }, g).k.saldo, -30);
+  assert.equal(efectoMov(null, g).k.saldo, 100);
+  const t = efectoMov({ tipo: 'traspaso', monto: 500, cuenta: 'b', destino: 'k' });
+  assert.deepEqual([t.b.saldo, t.k.saldo], [-500, 500]);
+});

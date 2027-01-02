@@ -1,4 +1,4 @@
-const CACHE = 'dinova-v6';
+const CACHE = 'dinova-v7';
 const BASE = ['./','index.html','estilos.css','manifest.webmanifest','js/app.js','js/acceso.js','js/reto.js','js/logica.js','js/sat.js','js/lectores.js','js/datos.js','js/config.js','iconos/icono-192.png','iconos/mascota.png','iconos/logo.jpg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
